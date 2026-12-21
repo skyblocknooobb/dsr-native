@@ -132,6 +132,7 @@ public final class SettingsMenu {
         TouchControls.setHapticMs(v.get("touch_haptic_ms"));
         TouchControls.setHapticMode("both");  // the vibration method setting is gone: motor and Android's feedback
         TouchControls.sDynStick = !"0".equals(v.get("touch_stick_dynamic"));  // on unless turned off
+        TouchControls.sDragLook = "1".equals(v.get("touch_drag_look"));
         TouchControls.setLayout(v.get("touch_layout"));
         TouchControls.prepareSkinsDir(settingsPath);
         TouchControls.setSkin(activity, v.get("touch_skin"), settingsPath);
@@ -1360,6 +1361,7 @@ public final class SettingsMenu {
                 new String[] {Strings.t("haptic_light"), Strings.t("haptic_mid"), Strings.t("haptic_strong")}, "45");
         choice("touch_camera_mode", Strings.t("cammode_t"), Strings.t("cammode_n"), new String[] {"stick", "swipe"},
                 new String[] {Strings.t("cammode_stick"), Strings.t("cammode_swipe")}, "swipe");
+        toggle("touch_drag_look", "Drag to look from A", "Hold A and drag to turn the camera. Needs Swipe camera.", "1", "0", "0");
         choice("touch_camera_speed", Strings.t("camspeed_t"), null, new String[] {"0.5", "0.75", "1.0", "1.5", "2.0"},
                 new String[] {Strings.t("speed_vslow"), Strings.t("speed_slow"), Strings.t("speed_normal"), Strings.t("speed_fast"),
                         Strings.t("speed_faster")}, "1.0");
@@ -2937,6 +2939,9 @@ public final class SettingsMenu {
             now = true;
         } else if (key.equals("touch_skin")) {
             TouchControls.setSkin(mA, value, sSettingsPath);
+            now = true;
+        } else if (key.equals("touch_drag_look")) {
+            TouchControls.sDragLook = "1".equals(value);
             now = true;
         } else if (key.equals("touch_stick_dynamic")) {
             TouchControls.sDynStick = "1".equals(value);
