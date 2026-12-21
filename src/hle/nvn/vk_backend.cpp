@@ -12800,6 +12800,14 @@ private:
     uint64_t adaptive_up_at_ = 0;         // presented_ when it last went back up (0 = never)
     double adaptive_factor_ = 1.0;        // the swapchain's presentation scale: always 1 (see above)
     double AdaptiveFactor() const { return 1.0; }
+    // The adaptive controller runs every presented frame. Precompute its eight
+    // possible scale factors rather than calling pow() on the render thread.
+    static constexpr double AdaptiveScale(int level) {
+        constexpr double scales[] = {1.0, 0.85, 0.7225, 0.614125,
+                                     0.52200625, 0.4437053125, 0.377149515625,
+                                     0.32057708828125};
+        return scales[std::clamp(level, 0, 7)];
+    }
     // The levels that keep a sharp image: 0 .. n-1. Level n is the bypass.
     int AdaptiveSteps() const {
         const dsr::RuntimeConfig& c = dsr::GetRuntime().config;
@@ -12807,7 +12815,7 @@ private:
         const double hi = std::clamp(double(c.adaptive_max), lo, 1.0);
         int n = 1;
         while (n < 8) {
-            const double sc = hi * std::pow(0.85, n);
+            const double sc = hi * AdaptiveScale(n);
             if (sc < lo - 1e-6 || double(sharp_full_h_) * sc < double(sharp_rh_) * 1.1) break;
             n++;
         }
@@ -12837,7 +12845,7 @@ private:
         if (on) {
             const double lo = std::clamp(double(c.adaptive_min), 0.25, 1.0);
             const double hi = std::clamp(double(c.adaptive_max), lo, 1.0);
-            scale = hi * std::pow(0.85, std::min(adaptive_level_, steps - 1));  // bypassed: the last step's size
+            scale = hi * AdaptiveScale(std::min(adaptive_level_, steps - 1));  // bypassed: the last step's size
         }
         const int h = std::clamp(int(std::lround(double(sharp_full_h_) * scale)) & ~1, sharp_rh_, sharp_full_h_);
         const int w = std::min(4096, int(std::lround(double(h) * sharp_rw_ / sharp_rh_)) & ~1);
@@ -12886,6 +12894,8 @@ private:
         } else if (adaptive_level_ != 0 || adaptive_low_ || (sharp_w_ > 0 && sharp_h_ != sharp_full_h_)) {
             adaptive_level_ = 0;  // turned off: back to the full size
             adaptive_down_streak_ = adaptive_up_streak_ = 0;
+            adaptive_up_need_ = 360;
+            adaptive_up_at_ = 0;  // a new session should not inherit old backoff
             AdaptiveApplyLevel();
         }
         if (swapchain_ && std::fabs(AdaptiveFactor() - adaptive_factor_) > 0.001) swapchain_dirty_ = true;
