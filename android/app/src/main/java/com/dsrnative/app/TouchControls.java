@@ -194,6 +194,8 @@ public final class TouchControls extends View implements InputManager.InputDevic
 
     /** settings.txt touch_stick_dynamic: the left stick starts under the finger (left half of the screen). */
     static volatile boolean sDynStick = true;
+    static volatile boolean sDragLook = false;
+    private final float[] mDownX = new float[16], mDownY = new float[16];
 
     /** settings.txt touch_haptic: a short vibration each time a button is pressed. */
     static volatile boolean sHaptic = false;
@@ -1596,6 +1598,8 @@ public final class TouchControls extends View implements InputManager.InputDevic
         if (id < 0 || id >= 16) return;
         mLastX[id] = x;
         mLastY[id] = y;
+        mDownX[id] = x;
+        mDownY[id] = y;
         Button b = hit(x, y);
         if (b != null) {
             mKind[id] = K_BUTTON;
@@ -1647,6 +1651,27 @@ public final class TouchControls extends View implements InputManager.InputDevic
         if (id < 0 || id >= 16) return;
         switch (mKind[id]) {
             case K_BUTTON: {  // slide between buttons (e.g. across the face buttons)
+                if (sDragLook && sSwipe && mOn[id] != null && "A".equals(mOn[id].label)) {
+                    if (mRStickPointer == id) {
+                        mSwipeAccX += x - mRX;
+                        mSwipeAccY += y - mRY;
+                        mRX = x;
+                        mRY = y;
+                    } else if (mRStickPointer < 0) {
+                        float dx = x - mDownX[id], dy = y - mDownY[id], threshold = 12 * mDensity;
+                        if (dx * dx + dy * dy > threshold * threshold) {
+                            mRStickPointer = id;
+                            mRBaseX = mRX = x;
+                            mRBaseY = mRY = y;
+                            mSwipeAccX = mSwipeAccY = 0;
+                            mSwipeDebtX = mSwipeDebtY = 0;
+                            mSwipeDirX = mSwipeDirY = 0;
+                            android.view.Choreographer.getInstance().removeFrameCallback(mSwipeFrame);
+                            android.view.Choreographer.getInstance().postFrameCallback(mSwipeFrame);
+                        }
+                    }
+                    break;
+                }
                 Button b = hit(x, y);
                 if (b != mOn[id]) {
                     if (mOn[id] != null) mOn[id].pressCount--;
@@ -1703,7 +1728,7 @@ public final class TouchControls extends View implements InputManager.InputDevic
             endDynStick();
             stickIdleFromNow();
         }
-        if (mKind[id] == K_RSTICK) mRStickPointer = -1;
+        if (mRStickPointer == id) mRStickPointer = -1;
         mKind[id] = K_NONE;
         mOn[id] = null;
     }
