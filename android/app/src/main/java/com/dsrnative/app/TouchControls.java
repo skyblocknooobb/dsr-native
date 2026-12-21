@@ -1504,15 +1504,19 @@ public final class TouchControls extends View implements InputManager.InputDevic
     }
 
     private void logButtons() {
+        if (mTouchLogs >= 400) return;
         int bits = 0;
-        StringBuilder sb = new StringBuilder();
-        for (Button b : mButtons)
-            if (b.pressCount > 0) {
-                if ((bits & b.bit) == 0) sb.append(sb.length() > 0 ? " + " : "").append(b.label);
-                bits |= b.bit;
-            }
-        if (bits == mLoggedBits || mTouchLogs >= 400) return;
+        for (Button b : mButtons) if (b.pressCount > 0) bits |= b.bit;
+        if (bits == mLoggedBits) return;
         mLoggedBits = bits;
+        StringBuilder sb = new StringBuilder();
+        int seen = 0;
+        for (Button b : mButtons) {
+            if (b.pressCount > 0 && (seen & b.bit) == 0) {
+                sb.append(sb.length() > 0 ? " + " : "").append(b.label);
+                seen |= b.bit;
+            }
+        }
         mTouchLogs++;
         touchLog("buttons held: " + (sb.length() > 0 ? sb : "none"));
     }
@@ -1667,10 +1671,12 @@ public final class TouchControls extends View implements InputManager.InputDevic
                 if (x != mRX || y != mRY) mRLastMove = android.os.SystemClock.uptimeMillis();
                 mRX = x;
                 mRY = y;
-                float dx = x - mRBaseX, dy = y - mRBaseY, len = (float) Math.sqrt(dx * dx + dy * dy);
-                if (len > mRRadius) {  // the base follows the finger
-                    mRBaseX = x - dx / len * mRRadius;
-                    mRBaseY = y - dy / len * mRRadius;
+                float dx = x - mRBaseX, dy = y - mRBaseY;
+                float lenSq = dx * dx + dy * dy;
+                if (lenSq > mRRadius * mRRadius) {  // the base follows the finger
+                    float scale = mRRadius / (float) Math.sqrt(lenSq);
+                    mRBaseX = x - dx * scale;
+                    mRBaseY = y - dy * scale;
                 }
                 break;
             }
