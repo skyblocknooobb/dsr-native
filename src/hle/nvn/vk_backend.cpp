@@ -3401,7 +3401,7 @@ private:
                      ? (features_.textureCompressionBC ? "the GPU samples BC textures itself: ASTC not needed"
                                                        : "BC textures re-encoded as ASTC (BC5 as luminance + alpha)")
                      : "the GPU has no ASTC textures: ETC2 / decoded as before");
-        mali_barriers_ = dsr::GetRuntime().config.mali_barriers;
+        mali_barriers_ = dsr::GetRuntime().config.mali_barriers && is_mali_;
         if (mali_barriers_)
             LOGI(kTag, "settings mali_barriers = 1: narrow layout barriers, render targets readable when their pass ends");
         // mali_tile_turbo (experimental, Mali only; from PR #73 by Dann-os3d): see LayoutScope.
