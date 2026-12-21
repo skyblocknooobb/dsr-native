@@ -158,7 +158,7 @@ struct RuntimeConfig {
     // (diagnostics for drivers whose dynamic rendering misbehaves, e.g. Mali flicker reports).
     bool render_pass_objects = false;
     // mali_barriers = 1 (PR #13): narrow layout-transition barriers (destination = the stages that use the image) and
-    // render targets made readable when their pass ends, so a tile-based GPU (Mali) can overlap passes. Off by default.
+    // render targets made readable when their pass ends, so a tile-based GPU (Mali) can overlap passes. On by default for Mali in this branch.
     bool mali_barriers = true;
     // pvr_safe = 1 (settings.txt): plainer SPIR-V (dsr::spv::g_safe_spirv), no pipeline cache, the first pipelines
     // logged as they are built. For PowerVR drivers that crash compiling the first pipeline.
