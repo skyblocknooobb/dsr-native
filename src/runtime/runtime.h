@@ -47,7 +47,7 @@ struct RuntimeConfig {
     // particles, fog: about once a frame), they get the copy made when that pass last ended (a frame old at first)
     // instead of the pass being split for a copy. May show slight edge errors on soft particles in fast motion.
     bool late_depth = false;
-    bool profile = true;          // diagnostics: sampling CPU profile of the busy threads, logged every 10 s
+    bool profile = false;         // diagnostics: opt in to sampling CPU profiles of busy threads (logged every 10 s)
     float gamma = 1.0f;           // extra display gamma applied through the game's brightness ramp (> 1 lifts shadows)
     // mailbox_pacing (menu: Frame pacing), every display-pacing change since v0.5.0 together. 1 = synced to the
     // display: with present_mode mailbox the frame limiter starts frames on the screen's refresh grid with a phase
