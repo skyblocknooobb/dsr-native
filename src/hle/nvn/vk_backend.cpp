@@ -12808,17 +12808,30 @@ private:
                                      0.32057708828125};
         return scales[std::clamp(level, 0, 7)];
     }
+    // The controller is called every frame. Cache the level count until either
+    // the configured range or the base image geometry changes.
+    mutable int adaptive_steps_cache_ = 0;
+    mutable double adaptive_steps_min_ = -1.0, adaptive_steps_max_ = -1.0;
+    mutable int adaptive_steps_full_h_ = 0, adaptive_steps_game_h_ = 0;
     // The levels that keep a sharp image: 0 .. n-1. Level n is the bypass.
     int AdaptiveSteps() const {
         const dsr::RuntimeConfig& c = dsr::GetRuntime().config;
         const double lo = std::clamp(double(c.adaptive_min), 0.25, 1.0);
         const double hi = std::clamp(double(c.adaptive_max), lo, 1.0);
+        if (adaptive_steps_cache_ && adaptive_steps_min_ == lo && adaptive_steps_max_ == hi &&
+            adaptive_steps_full_h_ == sharp_full_h_ && adaptive_steps_game_h_ == sharp_rh_)
+            return adaptive_steps_cache_;
         int n = 1;
         while (n < 8) {
             const double sc = hi * AdaptiveScale(n);
             if (sc < lo - 1e-6 || double(sharp_full_h_) * sc < double(sharp_rh_) * 1.1) break;
             n++;
         }
+        adaptive_steps_min_ = lo;
+        adaptive_steps_max_ = hi;
+        adaptive_steps_full_h_ = sharp_full_h_;
+        adaptive_steps_game_h_ = sharp_rh_;
+        adaptive_steps_cache_ = n;
         return n;
     }
     int last_game_w_ = 0, last_game_h_ = 0;  // the game's frame size last presented (logged when it changes)
@@ -12833,13 +12846,35 @@ private:
             it = sharp_imgs_.erase(it);
         }
     }
+    bool adaptive_apply_valid_ = false, adaptive_applied_on_ = false;
+    int adaptive_applied_level_ = 0, adaptive_applied_steps_ = 0;
+    int adaptive_applied_full_w_ = 0, adaptive_applied_full_h_ = 0, adaptive_applied_rw_ = 0, adaptive_applied_rh_ = 0;
+    double adaptive_applied_min_ = -1.0, adaptive_applied_max_ = -1.0;
     // Sets the output size for adaptive_level_ (or the full size when adaptive_output is off).
     void AdaptiveApplyLevel() {
         if (sharp_w_ <= 0 || sharp_full_h_ <= 0 || sharp_rw_ <= 0 || sharp_rh_ <= 0) return;
         const dsr::RuntimeConfig& c = dsr::GetRuntime().config;
         const bool on = c.adaptive_output;
         const int steps = on ? AdaptiveSteps() : 0;
+        // Most frames keep the same level and settings. Avoid recomputing sizes
+        // and checking image resources until the effective output changes.
+        if (adaptive_apply_valid_ && adaptive_applied_on_ == on &&
+            adaptive_applied_level_ == adaptive_level_ && adaptive_applied_steps_ == steps &&
+            adaptive_applied_min_ == c.adaptive_min && adaptive_applied_max_ == c.adaptive_max &&
+            adaptive_applied_full_w_ == sharp_full_w_ && adaptive_applied_full_h_ == sharp_full_h_ &&
+            adaptive_applied_rw_ == sharp_rw_ && adaptive_applied_rh_ == sharp_rh_)
+            return;
         adaptive_level_ = on ? std::clamp(adaptive_level_, 0, steps) : 0;
+        adaptive_apply_valid_ = true;
+        adaptive_applied_on_ = on;
+        adaptive_applied_level_ = adaptive_level_;
+        adaptive_applied_steps_ = steps;
+        adaptive_applied_min_ = c.adaptive_min;
+        adaptive_applied_max_ = c.adaptive_max;
+        adaptive_applied_full_w_ = sharp_full_w_;
+        adaptive_applied_full_h_ = sharp_full_h_;
+        adaptive_applied_rw_ = sharp_rw_;
+        adaptive_applied_rh_ = sharp_rh_;
         const bool low = on && adaptive_level_ >= steps;
         double scale = 1.0;
         if (on) {
