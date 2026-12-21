@@ -42,7 +42,7 @@ struct RuntimeConfig {
     bool detailed_logs = false;
     // mali_tile_turbo (experimental, Mali GPUs only): image layout transitions scoped to the stages and accesses their
     // layouts name, instead of waiting for / blocking all GPU work (vk_backend.cpp, LayoutScope).
-    bool mali_tile_turbo = false;
+    bool mali_tile_turbo = true;
     // late_depth (experimental, tile-based GPUs): when shaders read the depth buffer of the pass being drawn (soft
     // particles, fog: about once a frame), they get the copy made when that pass last ended (a frame old at first)
     // instead of the pass being split for a copy. May show slight edge errors on soft particles in fast motion.
@@ -159,7 +159,7 @@ struct RuntimeConfig {
     bool render_pass_objects = false;
     // mali_barriers = 1 (PR #13): narrow layout-transition barriers (destination = the stages that use the image) and
     // render targets made readable when their pass ends, so a tile-based GPU (Mali) can overlap passes. Off by default.
-    bool mali_barriers = false;
+    bool mali_barriers = true;
     // pvr_safe = 1 (settings.txt): plainer SPIR-V (dsr::spv::g_safe_spirv), no pipeline cache, the first pipelines
     // logged as they are built. For PowerVR drivers that crash compiling the first pipeline.
     bool pvr_safe = false;
