@@ -2896,7 +2896,8 @@ public final class SettingsMenu {
         if (on) {
             writeSetting("render_scale_before_perf", cur);
             mValues.put("render_scale_before_perf", cur);
-            scale = PERF_SCALE;
+            // Do not increase GPU workload if the player already selected a lower scale.
+            scale = parse(cur, 1.0f) < parse(PERF_SCALE, 0.75f) ? cur : PERF_SCALE;
         } else {
             String before = mValues.get("render_scale_before_perf");
             scale = before == null || before.isEmpty() ? "1.00" : before;
