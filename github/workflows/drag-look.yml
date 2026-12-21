@@ -1,0 +1,81 @@
+name: Drag look
+on:
+  push:
+    branches: [Claude]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install NDK and CMake
+        run: |
+          S="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$S" --licenses > /dev/null || true
+          "$S" --install "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-34" "build-tools;34.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Add drag-to-look
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          d='android/app/src/main/java/com/dsrnative/app/'
+          def sub(f,a,b):
+              p=pathlib.Path(d+f); s=p.read_text(); assert s.count(a)==1,(f,a); p.write_text(s.replace(a,b))
+          T='TouchControls.java'
+          sub(T,"    static volatile boolean sDynStick = true;\n","""    static volatile boolean sDynStick = true;
+              static volatile boolean sDragLook = false;  // hold A and drag to turn the camera (swipe camera only)
+              private final float[] mDownX = new float[16], mDownY = new float[16];
+          """)
+          sub(T,"""        mLastY[id] = y;
+                  Button b = hit(x, y);""","""        mLastY[id] = y;
+                  mDownX[id] = x;
+                  mDownY[id] = y;
+                  Button b = hit(x, y);""")
+          sub(T,"""            case K_BUTTON: {  // slide between buttons (e.g. across the face buttons)
+                          Button b""","""            case K_BUTTON: {  // slide between buttons (e.g. across the face buttons)
+                          if (sDragLook && sSwipe && mOn[id] != null && "A".equals(mOn[id].label)) {  // A stays held
+                              if (mRStickPointer == id) {
+                                  mSwipeAccX += x - mRX;
+                                  mSwipeAccY += y - mRY;
+                                  mRX = x;
+                                  mRY = y;
+                              } else if (mRStickPointer < 0 && Math.hypot(x - mDownX[id], y - mDownY[id]) > 12 * mDensity) {
+                                  mRStickPointer = id;
+                                  mRBaseX = mRX = x;
+                                  mRBaseY = mRY = y;
+                                  mSwipeAccX = mSwipeAccY = 0;
+                                  mSwipeDebtX = mSwipeDebtY = 0;
+                                  mSwipeDirX = mSwipeDirY = 0;
+                                  android.view.Choreographer.getInstance().removeFrameCallback(mSwipeFrame);
+                                  android.view.Choreographer.getInstance().postFrameCallback(mSwipeFrame);
+                              }
+                              break;
+                          }
+                          Button b""")
+          sub(T,"        if (mKind[id] == K_RSTICK) mRStickPointer = -1;\n","        if (mRStickPointer == id) mRStickPointer = -1;  // a camera finger, or a drag from A\n")
+          S='SettingsMenu.java'
+          sub(S,'        TouchControls.sDynStick = !"0".equals(v.get("touch_stick_dynamic"));  // on unless turned off\n','''        TouchControls.sDynStick = !"0".equals(v.get("touch_stick_dynamic"));  // on unless turned off
+                  TouchControls.sDragLook = "1".equals(v.get("touch_drag_look"));  // off unless turned on
+          ''')
+          sub(S,'        choice("touch_camera_speed"','''        toggle("touch_drag_look", "Drag to look from A", "Hold A and drag to turn the camera. Needs Swipe camera.",
+                          "1", "0", "0");
+                  choice("touch_camera_speed"''')
+          sub(S,'        } else if (key.equals("touch_stick_dynamic")) {\n','''        } else if (key.equals("touch_drag_look")) {
+                      TouchControls.sDragLook = "1".equals(value);
+                      now = true;
+                  } else if (key.equals("touch_stick_dynamic")) {
+          ''')
+          PY
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsr-drag-look
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
